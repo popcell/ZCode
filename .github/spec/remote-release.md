@@ -14,7 +14,7 @@
 
 | 参数            | 类型    | 默认值    | 说明                                                                                                                |
 | --------------- | ------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
-| `build_macos`   | boolean | `true`    | 构建 macOS `arm64`（`macos-26`）/ `x64`（`macos-26-intel`），产出 `.dmg` / `.zip`                                   |
+| `build_macos`   | boolean | `true`    | 在 `macos-26-intel` 上分别构建 `arm64` 和 `x64`，产出 `.dmg` / `.zip`                                               |
 | `build_linux`   | boolean | `true`    | 构建 Linux `x64`（`ubuntu-24.04`）/ `arm64`（`ubuntu-24.04-arm`）（`.AppImage` / `.deb` / `.rpm` / `.pkg.tar.zst`） |
 | `build_windows` | boolean | `true`    | 构建 Windows `x64` / `arm64`（`windows-2022`，VS 2022，`.exe`）                                                     |
 | `build_cli`     | boolean | `true`    | 在 `ubuntu-24.04` 构建 CLI 发行包（`ZCode-<version>-cli.tar.gz`、`ZCode-<version>-cli.sha256.txt`）                 |
@@ -51,3 +51,4 @@
 4. `release_mode` 为 `draft` / `prerelease` / `none` 时，分别产出草稿、预发布或仅保留 Actions Artifact。
 5. 四个构建目标全部为 `false` 时，`resolve` job 报错退出。
 6. 用 `node --test scripts/test/release-workflows.test.mjs` 核对默认矩阵、按平台筛选和两个工作流的依赖安装参数。
+7. 在 Intel 主机交叉构建的 arm64 包必须通过 [Tag 编译](tag-compile.md) 中的架构校验，失败时禁止上传。

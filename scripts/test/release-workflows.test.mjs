@@ -38,7 +38,7 @@ test("两种发布入口均在匹配的 runner 上构建六个桌面目标", asy
   const expected = [
     ["linux", "arm64", "ubuntu-24.04-arm"],
     ["linux", "x64", "ubuntu-24.04"],
-    ["mac", "arm64", "macos-26"],
+    ["mac", "arm64", "macos-26-intel"],
     ["mac", "x64", "macos-26-intel"],
     ["win", "arm64", "windows-2022"],
     ["win", "x64", "windows-2022"],
@@ -56,6 +56,23 @@ test("桌面和 CLI 均冻结锁文件并串行构建依赖", () => {
     for (const job of [jobs.desktop, jobs.cli]) {
       const install = job.steps.find((step) => step.name === "Install dependencies");
       assert.equal(install.run, "pnpm install --frozen-lockfile --child-concurrency=1");
+    }
+  }
+});
+
+test("交叉构建的 Mac arm64 应用在上传前校验原生架构", () => {
+  for (const { jobs } of [remote, tag]) {
+    const { steps } = jobs.desktop;
+    const verify = steps.findIndex((step) => step.name === "Verify macOS arm64 binaries");
+    assert.ok(verify > steps.findIndex((step) => step.name === "Bundle desktop"));
+    assert.ok(verify < steps.findIndex((step) => step.name === "Upload desktop artifacts"));
+    assert.equal(steps[verify].if, "matrix.target_os == 'mac' && matrix.target_arch == 'arm64'");
+    for (const binary of ["MacOS/ZCode", "Electron Framework", "darwin-arm64/pty.node"]) {
+      assert.ok(
+        steps[verify].run
+          .split("\n")
+          .some((line) => line.includes("lipo -verify_arch arm64") && line.includes(binary)),
+      );
     }
   }
 });

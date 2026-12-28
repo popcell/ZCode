@@ -11,14 +11,15 @@
 
   | runner           | `--os` | `--arch` | 附件示例                                  |
   | ---------------- | ------ | -------- | ----------------------------------------- |
-  | macos-26         | mac    | arm64    | `ZCode-<version>-mac-arm64.dmg` / `.zip`  |
+  | macos-26-intel   | mac    | arm64    | `ZCode-<version>-mac-arm64.dmg` / `.zip`  |
   | macos-26-intel   | mac    | x64      | `ZCode-<version>-mac-x64.dmg` / `.zip`    |
   | windows-2022     | win    | x64      | `ZCode-<version>-win-x64.exe`             |
   | windows-2022     | win    | arm64    | `ZCode-<version>-win-arm64.exe`           |
   | ubuntu-24.04     | linux  | x64      | `ZCode-<version>-linux-x64.AppImage` 等   |
   | ubuntu-24.04-arm | linux  | arm64    | `ZCode-<version>-linux-arm64.AppImage` 等 |
 
-- macOS 按目标架构选择原生 runner。Windows 两个架构均用带 VS 2022 的镜像，匹配 `scripts/build-windows-runtime-host.mjs` 指定的 CMake 生成器。
+- 两个 macOS 任务使用 Intel runner，分别传入目标架构。交叉构建 arm64 时，上传前用 `lipo` 确认 ZCode 主程序、Electron 框架和 node-pty 都包含 arm64，任一缺失或架构不符即失败。
+- Windows 两个架构均用带 VS 2022 的镜像，匹配 `scripts/build-windows-runtime-host.mjs` 指定的 CMake 生成器。
 - 每个桌面任务只执行一次 `pnpm bundle:desktop`。Windows 单独用 `powershell`，使用系统 tar 处理跨盘符的 npm 归档，子进程从 Windows PowerShell 5.1 的系统模块加载 `Expand-Archive` 解压原生搜索工具。其他平台使用默认 Shell。
 - 桌面和 CLI 均用 `pnpm install --frozen-lockfile --child-concurrency=1`，避免 hoisted 布局下应用依赖补丁与链接 esbuild 并发，保留安装脚本和失败检查。
 - 命令行发行包在 `ubuntu-24.04` 跑 `pnpm build:zcode`。挂到 Release 时改名为 `ZCode-<version>-cli.tar.gz` 与 `ZCode-<version>-cli.sha256.txt`。`install.sh` / `latest.json` 不进 Release（文件名不是 `ZCode-` 前缀，且 `install.sh` 依赖目录托管布局）。
