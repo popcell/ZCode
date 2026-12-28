@@ -38,8 +38,8 @@ test("两种发布入口均在匹配的 runner 上构建六个桌面目标", asy
   const expected = [
     ["linux", "arm64", "ubuntu-24.04-arm"],
     ["linux", "x64", "ubuntu-24.04"],
-    ["mac", "arm64", "macos-15"],
-    ["mac", "x64", "macos-15-intel"],
+    ["mac", "arm64", "macos-26"],
+    ["mac", "x64", "macos-26-intel"],
     ["win", "arm64", "windows-2022"],
     ["win", "x64", "windows-2022"],
   ];

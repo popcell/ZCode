@@ -55,10 +55,10 @@ jobs:
       matrix:
         include:
           # macos-14 已停止调度，两种架构各用对应的原生镜像。
-          - runner: macos-15
+          - runner: macos-26
             target_os: mac
             target_arch: arm64
-          - runner: macos-15-intel
+          - runner: macos-26-intel
             target_os: mac
             target_arch: x64
           # windows-latest 已切到 VS 2026，runtime host 的 CMake 生成器要求 VS 2022。

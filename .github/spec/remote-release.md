@@ -14,7 +14,7 @@
 
 | 参数            | 类型    | 默认值    | 说明                                                                                                                |
 | --------------- | ------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
-| `build_macos`   | boolean | `true`    | 构建 macOS `arm64`（`macos-15`）/ `x64`（`macos-15-intel`），产出 `.dmg` / `.zip`                                   |
+| `build_macos`   | boolean | `true`    | 构建 macOS `arm64`（`macos-26`）/ `x64`（`macos-26-intel`），产出 `.dmg` / `.zip`                                   |
 | `build_linux`   | boolean | `true`    | 构建 Linux `x64`（`ubuntu-24.04`）/ `arm64`（`ubuntu-24.04-arm`）（`.AppImage` / `.deb` / `.rpm` / `.pkg.tar.zst`） |
 | `build_windows` | boolean | `true`    | 构建 Windows `x64` / `arm64`（`windows-2022`，VS 2022，`.exe`）                                                     |
 | `build_cli`     | boolean | `true`    | 在 `ubuntu-24.04` 构建 CLI 发行包（`ZCode-<version>-cli.tar.gz`、`ZCode-<version>-cli.sha256.txt`）                 |

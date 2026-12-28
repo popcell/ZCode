@@ -11,8 +11,8 @@
 
   | runner           | `--os` | `--arch` | 附件示例                                  |
   | ---------------- | ------ | -------- | ----------------------------------------- |
-  | macos-15         | mac    | arm64    | `ZCode-<version>-mac-arm64.dmg` / `.zip`  |
-  | macos-15-intel   | mac    | x64      | `ZCode-<version>-mac-x64.dmg` / `.zip`    |
+  | macos-26         | mac    | arm64    | `ZCode-<version>-mac-arm64.dmg` / `.zip`  |
+  | macos-26-intel   | mac    | x64      | `ZCode-<version>-mac-x64.dmg` / `.zip`    |
   | windows-2022     | win    | x64      | `ZCode-<version>-win-x64.exe`             |
   | windows-2022     | win    | arm64    | `ZCode-<version>-win-arm64.exe`           |
   | ubuntu-24.04     | linux  | x64      | `ZCode-<version>-linux-x64.AppImage` 等   |
