@@ -14,9 +14,9 @@
 
 | 参数            | 类型    | 默认值    | 说明                                                                                                                |
 | --------------- | ------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
-| `build_macos`   | boolean | `true`    | 构建 macOS `arm64` / `x64`（`macos-14`，`.dmg` / `.zip`）                                                           |
+| `build_macos`   | boolean | `true`    | 构建 macOS `arm64`（`macos-15`）/ `x64`（`macos-15-intel`），产出 `.dmg` / `.zip`                                   |
 | `build_linux`   | boolean | `true`    | 构建 Linux `x64`（`ubuntu-24.04`）/ `arm64`（`ubuntu-24.04-arm`）（`.AppImage` / `.deb` / `.rpm` / `.pkg.tar.zst`） |
-| `build_windows` | boolean | `true`    | 构建 Windows `x64` / `arm64`（`windows-latest`，`.exe`）                                                            |
+| `build_windows` | boolean | `true`    | 构建 Windows `x64` / `arm64`（`windows-2022`，VS 2022，`.exe`）                                                     |
 | `build_cli`     | boolean | `true`    | 在 `ubuntu-24.04` 构建 CLI 发行包（`ZCode-<version>-cli.tar.gz`、`ZCode-<version>-cli.sha256.txt`）                 |
 | `release_mode`  | choice  | `publish` | `publish` / `draft` / `prerelease` / `none`                                                                         |
 
@@ -36,6 +36,7 @@
 
 - `resolve` job 校验至少勾选一个构建目标（`build_macos` / `build_linux` / `build_windows` / `build_cli`），全为 `false` 时立即失败。
 - `desktop` job 仅在至少勾选一个桌面平台（`has_desktop == 'true'`）时运行，动态矩阵 `fail-fast: false`；`cli` job 仅在 `build_cli == 'true'`（`has_cli == 'true'`）时运行。
+- 与 [Tag 编译](tag-compile.md) 使用相同的 runner 和依赖安装规则。桌面与 CLI 都冻结 lockfile，串行执行依赖补丁和构建脚本，平台任务仍并行执行。
 - 固定 `ZCODE_ENV=production`，默认不签名、不公证（`CSC_IDENTITY_AUTO_DISCOVERY=false`、`ZCODE_ENABLE_MAC_SIGN=0`）。
 - `release` job 仅在 `release_mode != 'none'`、`resolve` 成功、`desktop` 与 `cli` 均未 `failure` / `cancelled` 且至少一个构建 job 为 `success` 时运行（兼容未勾选 job 为 `skipped`）。
 - 更新已有 `v<version>` Release 时，先执行 `gh release upload "${tag}" "${files[@]}" --clobber` 上传本次构建的 `ZCode-*` 附件（保留未重建平台的既有附件），再执行 `gh release edit` 更新标题与 draft/prerelease 状态（避免启用 Immutable Releases 时提前发布导致无法上传附件）。
@@ -49,3 +50,4 @@
 3. 仅勾选 CLI：跳过 `desktop` job，不触发空矩阵错误；`cli` 使用 `v<version>` 作为 `--base-url` 并正常发布。
 4. `release_mode` 为 `draft` / `prerelease` / `none` 时，分别产出草稿、预发布或仅保留 Actions Artifact。
 5. 四个构建目标全部为 `false` 时，`resolve` job 报错退出。
+6. 用 `node --test scripts/test/release-workflows.test.mjs` 核对默认矩阵、按平台筛选和两个工作流的依赖安装参数。

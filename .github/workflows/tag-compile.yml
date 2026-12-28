@@ -54,16 +54,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14
+          # macos-14 已停止调度，两种架构各用对应的原生镜像。
+          - runner: macos-15
             target_os: mac
             target_arch: arm64
-          - runner: macos-14
+          - runner: macos-15-intel
             target_os: mac
             target_arch: x64
-          - runner: windows-latest
+          # windows-latest 已切到 VS 2026，runtime host 的 CMake 生成器要求 VS 2022。
+          - runner: windows-2022
             target_os: win
             target_arch: x64
-          - runner: windows-latest
+          - runner: windows-2022
             target_os: win
             target_arch: arm64
           - runner: ubuntu-24.04
@@ -102,7 +104,8 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        # 避免 pnpm 10 在 hoisted 布局下并发打补丁和链接 esbuild 时 rename 报 ENOENT。
+        run: pnpm install --frozen-lockfile --child-concurrency=1
 
       - name: Bundle desktop
         run: pnpm bundle:desktop -- --os "${{ matrix.target_os }}" --arch "${{ matrix.target_arch }}"
@@ -141,7 +144,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --child-concurrency=1
 
       - name: Build CLI distribution
         run: >
