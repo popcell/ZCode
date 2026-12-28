@@ -172,6 +172,8 @@ pnpm bundle:desktop -- --help
 
 推送 `v*` tag（版本须与根目录 `package.json` 一致）或手动运行 [`.github/workflows/tag-compile.yml`](.github/workflows/tag-compile.yml) 会编译 macOS / Windows / Linux 的 x64 与 arm64 桌面安装包以及 CLI 发行包。全绿后自动创建标题为 `ZCode-<version>` 的 GitHub Release，附件均以 `ZCode-` 开头。CI 默认不签名。规则见 [`.github/spec/tag-compile.md`](.github/spec/tag-compile.md)。
 
+如需按平台远程触发构建并选择发布模式（`publish` / `draft` / `prerelease` / `none`），可运行独立的 [`.github/workflows/remote-release.yml`](.github/workflows/remote-release.yml)（支持勾选 macOS / Linux / Windows / CLI，规则见 [`.github/spec/remote-release.md`](.github/spec/remote-release.md)）。
+
 安装：双击打开产物 DMG，将 ZCode 拖入"应用程序"。本地构建未签名，首次打开若被 macOS 拦截，执行：
 
 ```bash

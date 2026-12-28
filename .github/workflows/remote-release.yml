@@ -1,0 +1,318 @@
+name: Remote release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_macos:
+        description: "Build macOS (arm64 / x64)"
+        type: boolean
+        required: false
+        default: true
+      build_linux:
+        description: "Build Linux (x64 / arm64)"
+        type: boolean
+        required: false
+        default: true
+      build_windows:
+        description: "Build Windows (x64 / arm64)"
+        type: boolean
+        required: false
+        default: true
+      build_cli:
+        description: "Build CLI distribution"
+        type: boolean
+        required: false
+        default: true
+      release_mode:
+        description: "GitHub Release mode"
+        type: choice
+        required: false
+        default: publish
+        options:
+          - publish
+          - draft
+          - prerelease
+          - none
+
+concurrency:
+  group: remote-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  HUSKY: "0"
+  NODE_OPTIONS: "--max-old-space-size=8192"
+  CSC_IDENTITY_AUTO_DISCOVERY: "false"
+  ZCODE_ENABLE_MAC_SIGN: "0"
+  ZCODE_ENV: "production"
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      has_desktop: ${{ steps.plan.outputs.has_desktop }}
+      has_cli: ${{ steps.plan.outputs.has_cli }}
+      desktop_matrix: ${{ steps.plan.outputs.desktop_matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version and build matrix
+        id: plan
+        env:
+          INPUT_BUILD_MACOS: ${{ inputs.build_macos }}
+          INPUT_BUILD_LINUX: ${{ inputs.build_linux }}
+          INPUT_BUILD_WINDOWS: ${{ inputs.build_windows }}
+          INPUT_BUILD_CLI: ${{ inputs.build_cli }}
+        run: |
+          node --input-type=module <<'EOF'
+          import { appendFileSync, readFileSync } from "node:fs";
+
+          const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+          const version = typeof pkg.version === "string" ? pkg.version.trim() : "";
+          if (!version) {
+            console.error("Missing version in root package.json");
+            process.exit(1);
+          }
+
+          const isEnabled = (value) => value === "true";
+          const buildMacos = isEnabled(process.env.INPUT_BUILD_MACOS);
+          const buildLinux = isEnabled(process.env.INPUT_BUILD_LINUX);
+          const buildWindows = isEnabled(process.env.INPUT_BUILD_WINDOWS);
+          const buildCli = isEnabled(process.env.INPUT_BUILD_CLI);
+
+          const include = [];
+          if (buildMacos) {
+            include.push(
+              { runner: "macos-14", target_os: "mac", target_arch: "arm64" },
+              { runner: "macos-14", target_os: "mac", target_arch: "x64" },
+            );
+          }
+          if (buildWindows) {
+            include.push(
+              { runner: "windows-latest", target_os: "win", target_arch: "x64" },
+              { runner: "windows-latest", target_os: "win", target_arch: "arm64" },
+            );
+          }
+          if (buildLinux) {
+            include.push(
+              { runner: "ubuntu-24.04", target_os: "linux", target_arch: "x64" },
+              { runner: "ubuntu-24.04-arm", target_os: "linux", target_arch: "arm64" },
+            );
+          }
+
+          if (include.length === 0 && !buildCli) {
+            console.error(
+              "At least one build target (build_macos, build_linux, build_windows, build_cli) must be enabled.",
+            );
+            process.exit(1);
+          }
+
+          const tag = `v${version}`;
+          const hasDesktop = include.length > 0;
+          const outputPath = process.env.GITHUB_OUTPUT;
+          if (!outputPath) {
+            console.error("GITHUB_OUTPUT is not set");
+            process.exit(1);
+          }
+
+          const lines = [
+            `version=${version}`,
+            `tag=${tag}`,
+            `has_desktop=${hasDesktop}`,
+            `has_cli=${buildCli}`,
+            `desktop_matrix=${JSON.stringify(include)}`,
+          ];
+          appendFileSync(outputPath, `${lines.join("\n")}\n`, "utf8");
+          console.log(`Resolved version=${version}, tag=${tag}, desktopTargets=${include.length}, cli=${buildCli}`);
+          EOF
+
+  desktop:
+    needs: resolve
+    if: ${{ needs.resolve.outputs.has_desktop == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.desktop_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            python3 \
+            rpm \
+            fakeroot \
+            dpkg \
+            libarchive-tools
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bundle desktop
+        run: pnpm bundle:desktop -- --os "${{ matrix.target_os }}" --arch "${{ matrix.target_arch }}"
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target_os }}-${{ matrix.target_arch }}
+          path: |
+            packages/desktop/dist/*.dmg
+            packages/desktop/dist/*.zip
+            packages/desktop/dist/*.exe
+            packages/desktop/dist/*.AppImage
+            packages/desktop/dist/*.deb
+            packages/desktop/dist/*.rpm
+            packages/desktop/dist/*.pkg.tar.zst
+          if-no-files-found: error
+
+  cli:
+    needs: resolve
+    if: ${{ needs.resolve.outputs.has_cli == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build CLI distribution
+        run: >
+          pnpm build:zcode
+          --version "${{ needs.resolve.outputs.version }}"
+          --base-url "https://github.com/${{ github.repository }}/releases/download/${{ needs.resolve.outputs.tag }}/"
+
+      - name: Upload CLI artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zcode-cli
+          path: |
+            dist/zcode/releases/${{ needs.resolve.outputs.version }}/zcode-${{ needs.resolve.outputs.version }}.tar.gz
+            dist/zcode/releases/${{ needs.resolve.outputs.version }}/sha256.txt
+            dist/zcode/latest.json
+            dist/zcode/install.sh
+          if-no-files-found: error
+
+  release:
+    needs: [resolve, desktop, cli]
+    permissions:
+      contents: write
+    if: >-
+      always() &&
+      inputs.release_mode != 'none' &&
+      needs.resolve.result == 'success' &&
+      !contains(fromJSON('["failure", "cancelled"]'), needs.desktop.result) &&
+      !contains(fromJSON('["failure", "cancelled"]'), needs.cli.result) &&
+      (needs.desktop.result == 'success' || needs.cli.result == 'success')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Stage ZCode-* assets
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          chmod +x scripts/ci/stage-github-release-assets.sh
+          scripts/ci/stage-github-release-assets.sh release-assets staged "${VERSION}"
+          ls -la staged
+
+      - name: Publish or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          SHA: ${{ github.sha }}
+          RELEASE_MODE: ${{ inputs.release_mode }}
+        run: |
+          set -euo pipefail
+          tag="${TAG}"
+          title="ZCode-${VERSION}"
+          mapfile -t files < <(find staged -type f | sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No staged release assets" >&2
+            exit 1
+          fi
+
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            # 先上传附件再切换发布状态，避免启用 Immutable Releases 时提前发布导致无法上传。
+            gh release upload "${tag}" "${files[@]}" --clobber
+            case "${RELEASE_MODE}" in
+              publish)
+                gh release edit "${tag}" --title "${title}" --draft=false --prerelease=false
+                ;;
+              draft)
+                gh release edit "${tag}" --title "${title}" --draft=true --prerelease=false
+                ;;
+              prerelease)
+                gh release edit "${tag}" --title "${title}" --draft=false --prerelease=true
+                ;;
+              *)
+                echo "Unsupported release_mode: ${RELEASE_MODE}" >&2
+                exit 1
+                ;;
+            esac
+          else
+            create_args=(
+              --title "${title}"
+              --generate-notes
+              --target "${SHA}"
+            )
+            case "${RELEASE_MODE}" in
+              publish)
+                ;;
+              draft)
+                create_args+=(--draft)
+                ;;
+              prerelease)
+                create_args+=(--prerelease)
+                ;;
+              *)
+                echo "Unsupported release_mode: ${RELEASE_MODE}" >&2
+                exit 1
+                ;;
+            esac
+            gh release create "${tag}" "${files[@]}" "${create_args[@]}"
+          fi
+          echo "Published ${title} (${RELEASE_MODE}) at ${tag}"

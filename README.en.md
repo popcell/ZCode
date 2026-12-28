@@ -168,6 +168,8 @@ The default target is macOS arm64, and the default output directory is `packages
 
 Pushing a `v*` tag whose version matches the root `package.json`, or running [`.github/workflows/tag-compile.yml`](.github/workflows/tag-compile.yml) manually, builds desktop installers for macOS, Windows, and Linux on both x64 and arm64 plus the CLI distribution. When every job succeeds it publishes a GitHub Release titled `ZCode-<version>` whose assets all start with `ZCode-`. CI builds are unsigned. See [`.github/spec/tag-compile.md`](.github/spec/tag-compile.md).
 
+To trigger builds remotely with per-platform toggles (macOS / Linux / Windows / CLI) and release mode selection (`publish` / `draft` / `prerelease` / `none`), run the standalone [`.github/workflows/remote-release.yml`](.github/workflows/remote-release.yml) workflow (see [`.github/spec/remote-release.md`](.github/spec/remote-release.md)).
+
 ### ZCode CLI distribution
 
 Run `pnpm build:zcode` to build the CLI/TUI, backend, and Web client, collect the TUI native libraries, workers, and runtime dependencies, then assemble the distribution. Running the distribution still requires Node.js; use the version specified in `mise.toml`.
