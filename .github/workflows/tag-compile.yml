@@ -108,6 +108,8 @@ jobs:
         run: pnpm install --frozen-lockfile --child-concurrency=1
 
       - name: Bundle desktop
+        # 默认 pwsh 会把 PowerShell 7 模块路径传给 powershell.exe，导致 5.1 解压 ugrep 失败。
+        shell: ${{ matrix.target_os == 'win' && 'powershell' || 'bash' }}
         run: pnpm bundle:desktop -- --os "${{ matrix.target_os }}" --arch "${{ matrix.target_arch }}"
 
       - name: Upload desktop artifacts

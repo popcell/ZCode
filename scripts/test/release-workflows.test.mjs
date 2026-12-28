@@ -59,3 +59,10 @@ test("桌面和 CLI 均冻结锁文件并串行构建依赖", () => {
     }
   }
 });
+
+test("Windows 打包与解压子进程使用同一版本的 PowerShell", () => {
+  for (const { jobs } of [remote, tag]) {
+    const bundle = jobs.desktop.steps.find((step) => step.name === "Bundle desktop");
+    assert.equal(bundle.shell, "${{ matrix.target_os == 'win' && 'powershell' || 'bash' }}");
+  }
+});
