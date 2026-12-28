@@ -175,9 +175,16 @@ jobs:
         run: pnpm install --frozen-lockfile --child-concurrency=1
 
       - name: Bundle desktop
-        # 默认 pwsh 会把 PowerShell 7 模块路径传给 powershell.exe，导致 5.1 解压 ugrep 失败。
-        shell: bash
+        if: runner.os != 'Windows'
         run: pnpm bundle:desktop -- --os "${{ matrix.target_os }}" --arch "${{ matrix.target_arch }}"
+
+      # Git Bash 的 tar 把 D: 当远端主机，pwsh 又会让 powershell.exe 加载不兼容的归档模块。
+      - name: Bundle Windows desktop
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:PSModulePath = "$PSHOME\Modules"
+          pnpm bundle:desktop -- --os "${{ matrix.target_os }}" --arch "${{ matrix.target_arch }}"
 
       - name: Upload desktop artifacts
         uses: actions/upload-artifact@v4

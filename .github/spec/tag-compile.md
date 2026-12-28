@@ -19,7 +19,7 @@
   | ubuntu-24.04-arm | linux  | arm64    | `ZCode-<version>-linux-arm64.AppImage` 等 |
 
 - macOS 按目标架构选择原生 runner。Windows 两个架构均用带 VS 2022 的镜像，匹配 `scripts/build-windows-runtime-host.mjs` 指定的 CMake 生成器。
-- 各平台的 `Bundle desktop` 步骤固定用 `bash`，Windows 使用 Git Bash。让子进程 `powershell.exe` 使用系统自带的 `Expand-Archive` 解压原生搜索工具，避免从 `pwsh` 继承 PowerShell 7 的模块路径。
+- 每个桌面任务只执行一次 `pnpm bundle:desktop`。Windows 单独用 `powershell`，使用系统 tar 处理跨盘符的 npm 归档，子进程从 Windows PowerShell 5.1 的系统模块加载 `Expand-Archive` 解压原生搜索工具。其他平台使用默认 Shell。
 - 桌面和 CLI 均用 `pnpm install --frozen-lockfile --child-concurrency=1`，避免 hoisted 布局下应用依赖补丁与链接 esbuild 并发，保留安装脚本和失败检查。
 - 命令行发行包在 `ubuntu-24.04` 跑 `pnpm build:zcode`。挂到 Release 时改名为 `ZCode-<version>-cli.tar.gz` 与 `ZCode-<version>-cli.sha256.txt`。`install.sh` / `latest.json` 不进 Release（文件名不是 `ZCode-` 前缀，且 `install.sh` 依赖目录托管布局）。
 - `build:zcode` 必须先编出 TUI 闭包里仍导出 `src` 的 workspace 包（至少 `@zcode/shared` 的 `dist/index.js`），再收集 SEA TUI 资源。只跑 `@zcode/cli...` 且该包没有 `build` script 时，组包会在 `Missing @zcode/shared dist files` 处失败。

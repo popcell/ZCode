@@ -60,9 +60,14 @@ test("桌面和 CLI 均冻结锁文件并串行构建依赖", () => {
   }
 });
 
-test("桌面打包使用固定 Bash，避免 Windows 解压继承 pwsh 的模块路径", () => {
+test("Windows 单独使用系统 PowerShell，并且每个平台只执行一次桌面打包", () => {
   for (const { jobs } of [remote, tag]) {
-    const bundle = jobs.desktop.steps.find((step) => step.name === "Bundle desktop");
-    assert.equal(bundle.shell, "bash");
+    const steps = jobs.desktop.steps.filter((step) => step.run?.includes("pnpm bundle:desktop"));
+    assert.equal(steps.length, 2);
+    const windows = steps.find((step) => step.if === "runner.os == 'Windows'");
+    const unix = steps.find((step) => step.if === "runner.os != 'Windows'");
+    assert.equal(windows.shell, "powershell");
+    assert.ok(windows.run.includes('$env:PSModulePath = "$PSHOME\\Modules"'));
+    assert.equal(windows.run.trim().split("\n").at(-1), unix.run);
   }
 });

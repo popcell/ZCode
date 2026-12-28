@@ -36,7 +36,7 @@
 
 - `resolve` job 校验至少勾选一个构建目标（`build_macos` / `build_linux` / `build_windows` / `build_cli`），全为 `false` 时立即失败。
 - `desktop` job 仅在至少勾选一个桌面平台（`has_desktop == 'true'`）时运行，动态矩阵 `fail-fast: false`；`cli` job 仅在 `build_cli == 'true'`（`has_cli == 'true'`）时运行。
-- 与 [Tag 编译](tag-compile.md) 使用相同的 runner、打包 Shell 和依赖安装规则。桌面打包统一由 Bash 启动，避免 Windows 解压工具混用 PowerShell 7 的模块。桌面与 CLI 都冻结 lockfile，串行执行依赖补丁和构建脚本，平台任务仍并行执行。
+- 与 [Tag 编译](tag-compile.md) 使用相同的 runner、打包 Shell 和依赖安装规则。Windows 使用系统 Windows PowerShell 和系统归档工具。桌面与 CLI 都冻结 lockfile，串行执行依赖补丁和构建脚本，平台任务仍并行执行。
 - 固定 `ZCODE_ENV=production`，默认不签名、不公证（`CSC_IDENTITY_AUTO_DISCOVERY=false`、`ZCODE_ENABLE_MAC_SIGN=0`）。
 - `release` job 仅在 `release_mode != 'none'`、`resolve` 成功、`desktop` 与 `cli` 均未 `failure` / `cancelled` 且至少一个构建 job 为 `success` 时运行（兼容未勾选 job 为 `skipped`）。
 - 更新已有 `v<version>` Release 时，先执行 `gh release upload "${tag}" "${files[@]}" --clobber` 上传本次构建的 `ZCode-*` 附件（保留未重建平台的既有附件），再执行 `gh release edit` 更新标题与 draft/prerelease 状态（避免启用 Immutable Releases 时提前发布导致无法上传附件）。
